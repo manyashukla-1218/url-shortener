@@ -2,7 +2,7 @@
 
 A URL shortener built for read-heavy traffic. PostgreSQL stores the links, Redis caches redirects and counts requests for rate limiting, and the whole stack was load tested with k6. A small animated frontend is served by the same app.
 
-**Live demo:** _coming soon_ &nbsp;|&nbsp; **License:** MIT &nbsp;|&nbsp; **Contributions:** welcome, see [CONTRIBUTING.md](CONTRIBUTING.md)
+**Live demo:** https://url-shortener-pn32.onrender.com &nbsp;|&nbsp; **License:** MIT &nbsp;|&nbsp; **Contributions:** welcome, see [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ![Frontend demo](docs/frontend-demo.png)
 
