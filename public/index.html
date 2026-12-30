@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shrink - fast, open-source URL shortener</title>
+<meta name="description" content="Open-source URL shortener with Redis caching, rate limiting and a live cache demo.">
+<style>
+:root{--bg:#0b0b14;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--txt:#f2f2f8;--mut:#9a9ab3;--a:#7c5cff;--b:#22d3ee;--ok:#34d399;--warn:#fbbf24}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+.blob{position:fixed;border-radius:50%;filter:blur(90px);opacity:.45;z-index:-1;animation:float 16s ease-in-out infinite}
+.b1{width:420px;height:420px;background:var(--a);top:-120px;left:-100px}
+.b2{width:380px;height:380px;background:var(--b);bottom:-120px;right:-80px;animation-delay:-6s}
+.b3{width:260px;height:260px;background:#f472b6;top:45%;left:55%;animation-delay:-11s;opacity:.25}
+@keyframes float{50%{transform:translate(60px,-50px) scale(1.15)}}
+nav{display:flex;justify-content:space-between;align-items:center;max-width:960px;margin:auto;padding:22px 20px}
+.logo{font-weight:800;font-size:20px;letter-spacing:-.5px}
+nav a{color:var(--mut);text-decoration:none;font-size:14px;border:1px solid var(--line);padding:7px 14px;border-radius:99px;transition:.2s}
+nav a:hover{color:var(--txt);border-color:var(--a);box-shadow:0 0 18px rgba(124,92,255,.4)}
+main{max-width:760px;margin:auto;padding:0 20px 60px}
+h1{font-size:clamp(38px,8vw,68px);line-height:1.05;letter-spacing:-2px;text-align:center;margin:36px 0 12px;animation:up .8s both}
+.grad{background:linear-gradient(90deg,var(--a),var(--b),#f472b6,var(--a));background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 5s linear infinite}
+@keyframes shine{to{background-position:300% 0}}
+@keyframes up{from{opacity:0;transform:translateY(22px)}}
+.sub{text-align:center;color:var(--mut);max-width:520px;margin:0 auto 30px;animation:up .8s .15s both}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;backdrop-filter:blur(14px);animation:up .8s .3s both}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1;min-width:200px;background:rgba(0,0,0,.35);border:1px solid var(--line);color:var(--txt);padding:15px 16px;border-radius:14px;font-size:16px;outline:none;transition:.2s}
+input:focus{border-color:var(--a);box-shadow:0 0 0 4px rgba(124,92,255,.2)}
+button{border:0;cursor:pointer;font-weight:700;font-size:16px;color:#fff;padding:15px 26px;border-radius:14px;background:linear-gradient(135deg,var(--a),var(--b));transition:.2s;position:relative;overflow:hidden}
+button:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(124,92,255,.45)}
+button:active{transform:scale(.97)}button:disabled{opacity:.6;cursor:wait}
+button.ghost{background:transparent;border:1px solid var(--line);padding:9px 16px;font-size:14px}
+.err{color:#fb7185;min-height:22px;margin:8px 4px 0;font-size:14px}
+.res{display:none;margin-top:14px;padding:16px;border-radius:14px;background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.35);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+.res.show{display:block}
+@keyframes pop{from{opacity:0;transform:scale(.9) translateY(10px)}}
+.short{font-size:22px;font-weight:700;color:var(--ok);word-break:break-all;text-decoration:none}
+.acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+h2{margin:46px 0 6px;font-size:26px;letter-spacing:-.5px}
+.hint{color:var(--mut);margin:0 0 18px;font-size:15px}
+.pipe{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:26px 12px}
+.node{flex:0 0 auto;text-align:center;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:rgba(0,0,0,.3);min-width:92px;transition:.35s}
+.node b{display:block;font-size:22px}.node span{font-size:13px;color:var(--mut)}
+.node.on{border-color:var(--b);box-shadow:0 0 28px rgba(34,211,238,.55);transform:translateY(-6px) scale(1.06)}
+.node.pg.on{border-color:var(--warn);box-shadow:0 0 28px rgba(251,191,36,.5)}
+.wire{flex:1;height:3px;border-radius:3px;background:var(--line);position:relative;overflow:hidden}
+.wire.on::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--b),transparent);animation:run .7s linear infinite}
+@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.status{text-align:center;min-height:26px;font-weight:600}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;margin-right:6px}
+.hit{background:rgba(52,211,153,.2);color:var(--ok)}.miss{background:rgba(251,191,36,.2);color:var(--warn)}
+.list{list-style:none;padding:0;margin:0}
+.list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 4px;border-top:1px solid var(--line);animation:up .4s both}
+.list li:first-child{border-top:0}
+.list .l{min-width:0}.list a{color:var(--b);text-decoration:none;font-weight:600}
+.list small{display:block;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{color:var(--mut);text-align:center;padding:14px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:14px}
+.fact{padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:14px;color:var(--mut)}
+.fact b{display:block;color:var(--txt);font-size:15px;margin-bottom:2px}
+footer{text-align:center;color:var(--mut);font-size:13px;padding:10px 20px 40px}
+footer a{color:var(--b)}
+canvas{position:fixed;inset:0;pointer-events:none;z-index:50}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<canvas id="fx"></canvas>
+<nav><div class="logo">&#9889; shrink</div><a href="https://github.com/manyashukla-1218/url-shortener" target="_blank" rel="noopener">&#9733; Star on GitHub</a></nav>
+<main>
+  <h1>Make long links <span class="grad">tiny</span>.</h1>
+  <p class="sub">Paste any link. Get a short one. Open source, Redis-cached and rate-limited.</p>
+  <div class="card">
+    <div class="row"><input id="url" placeholder="https://example.com/some/very/long/link" autocomplete="off"><button id="go">Shorten</button></div>
+    <div class="err" id="err"></div>
+    <div class="res" id="res">
+      <a class="short" id="short" target="_blank" rel="noopener"></a>
+      <div class="acts"><button class="ghost" id="copy">Copy</button><button class="ghost" id="try">Test the cache &darr;</button></div>
+    </div>
+  </div>
+
+  <h2>Watch the cache work</h2>
+  <p class="hint">Resolve a link twice. First time Postgres answers (MISS). Then Redis answers (HIT) and it gets faster.</p>
+  <div class="card">
+    <div class="pipe">
+      <div class="node" id="n1"><b>&#128187;</b><span>Client</span></div><div class="wire" id="w1"></div>
+      <div class="node" id="n2"><b>&#9889;</b><span>Redis</span></div><div class="wire" id="w2"></div>
+      <div class="node pg" id="n3"><b>&#128024;</b><span>Postgres</span></div>
+    </div>
+    <div class="status" id="status">Shorten a link, then press "Test the cache".</div>
+  </div>
+
+  <h2>Your recent links</h2>
+  <div class="card"><ul class="list" id="list"></ul></div>
+
+  <h2>Under the hood</h2>
+  <div class="facts">
+    <div class="fact"><b>base62 IDs</b>No collisions, no retries.</div>
+    <div class="fact"><b>Redis cache-aside</b>837 ms to 14 ms median at 1,000 req/s (local k6 test).</div>
+    <div class="fact"><b>Rate limited</b>60 new links per minute per IP.</div>
+    <div class="fact"><b>Open source</b>MIT licensed. PRs welcome.</div>
+  </div>
+</main>
+<footer>Built by Manya Shukla &middot; <a href="https://github.com/manyashukla-1218/url-shortener" target="_blank" rel="noopener">source on GitHub</a></footer>
+<script>
+const $=s=>document.querySelector(s);
+let recent=[];try{recent=JSON.parse(localStorage.getItem("recent")||"[]")}catch(e){}
+const save=()=>{try{localStorage.setItem("recent",JSON.stringify(recent.slice(0,5)))}catch(e){}};
+const origin=location.origin;
+let current=null;
+
+function render(){
+  const ul=$("#list");ul.textContent="";
+  if(!recent.length){const li=document.createElement("li");li.className="empty";li.textContent="Nothing yet. Shorten your first link!";ul.appendChild(li);return}
+  recent.slice(0,5).forEach(r=>{
+    const li=document.createElement("li");
+    const l=document.createElement("div");l.className="l";
+    const a=document.createElement("a");a.href="/"+r.code;a.target="_blank";a.rel="noopener";a.textContent=origin.replace(/^https?:\/\//,"")+"/"+r.code;
+    const s=document.createElement("small");s.textContent=r.longUrl;
+    l.append(a,s);
+    const b=document.createElement("button");b.className="ghost";b.textContent="Test cache";b.onclick=()=>{demo(r.code);$("#status").scrollIntoView({block:"center"})};
+    li.append(l,b);ul.appendChild(li);
+  });
+}
+
+async function shorten(){
+  const err=$("#err");err.textContent="";
+  let url=$("#url").value.trim();
+  if(!url){err.textContent="Paste a link first.";return}
+  if(!/^https?:\/\//i.test(url))url="https://"+url;
+  const btn=$("#go");btn.disabled=true;btn.textContent="Shrinking...";
+  try{
+    const r=await fetch("/shorten",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});
+    const d=await r.json();
+    if(r.status===429)err.textContent="Slow down! Limit is 60 links per minute.";
+    else if(!r.ok)err.textContent=d.error||"Something went wrong.";
+    else{
+      current=d.code;
+      const link=origin+"/"+d.code;
+      const a=$("#short");a.href=link;a.textContent=link;
+      $("#res").classList.remove("show");void $("#res").offsetWidth;$("#res").classList.add("show");
+      recent.unshift({code:d.code,longUrl:d.longUrl});recent=recent.filter((x,i,arr)=>arr.findIndex(y=>y.code===x.code)===i);save();render();boom();
+    }
+  }catch(e){err.textContent="Network error. Is the server running?"}
+  btn.disabled=false;btn.textContent="Shorten";
+}
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function demo(code){
+  const st=$("#status");["n1","n2","n3","w1","w2"].forEach(i=>$("#"+i).classList.remove("on"));
+  st.textContent="Asking the server...";
+  try{
+    const r=await fetch("/api/resolve/"+code);const d=await r.json();
+    if(!r.ok){st.textContent=d.error||"Not found";return}
+    $("#n1").classList.add("on");await sleep(300);$("#w1").classList.add("on");await sleep(450);$("#n2").classList.add("on");
+    if(d.cache==="HIT"){st.innerHTML='<span class="badge hit">CACHE HIT</span>'+d.ms+" ms. Redis answered, Postgres untouched.";}
+    else{await sleep(350);$("#w2").classList.add("on");await sleep(450);$("#n3").classList.add("on");
+      st.innerHTML='<span class="badge miss">'+(d.cache==="OFF"?"CACHE OFF":"CACHE MISS")+"</span>"+d.ms+" ms. Postgres answered. Press again to see the cache.";}
+  }catch(e){st.textContent="Could not reach the server."}
+}
+
+$("#go").onclick=shorten;
+$("#url").addEventListener("keydown",e=>{if(e.key==="Enter")shorten()});
+$("#copy").onclick=async e=>{try{await navigator.clipboard.writeText($("#short").textContent);e.target.textContent="Copied!";setTimeout(()=>e.target.textContent="Copy",1400)}catch(x){}};
+$("#try").onclick=()=>{if(current){demo(current);$("#status").scrollIntoView({block:"center",behavior:"smooth"})}};
+render();
+
+// confetti
+const cv=$("#fx"),cx=cv.getContext("2d");let ps=[];
+function size(){cv.width=innerWidth;cv.height=innerHeight}size();addEventListener("resize",size);
+function boom(){
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  const cols=["#7c5cff","#22d3ee","#f472b6","#34d399","#fbbf24"];
+  for(let i=0;i<90;i++)ps.push({x:innerWidth/2,y:innerHeight/3,vx:(Math.random()-.5)*14,vy:Math.random()*-12-2,s:Math.random()*7+3,c:cols[i%5],l:90});
+  if(ps.length===90)tick();
+}
+function tick(){
+  cx.clearRect(0,0,cv.width,cv.height);
+  ps=ps.filter(p=>p.l>0);
+  ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;p.l--;cx.globalAlpha=p.l/90;cx.fillStyle=p.c;cx.fillRect(p.x,p.y,p.s,p.s)});
+  if(ps.length)requestAnimationFrame(tick);else cx.clearRect(0,0,cv.width,cv.height);
+}
+</script>
+</body>
+</html>
